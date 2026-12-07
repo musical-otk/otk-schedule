@@ -1,0 +1,239 @@
+    /* 바탕색·글자 토큰, 머리 줄·탭, 기타 공연 탭, 두 칸 고르기 버튼 — index.html 에서 옮김. 순서: hub/README.md */
+    :root {
+      --r: 12px; --r-s: 6px; --r-pill: 999px;
+      --fs-t: 17px; --fs-b: 13px; --fs-s: 12px; --fs-c: 11px;   /* 글자는 네 단계 (11/28) — 제목 / 본문(14는 설정·통계가 커 보여 13)  / 작은 글 / 꼬리표·설명. 달력 칸 안 글자와 아이콘 크기는 따로 */   /* 모서리는 세 단계만 (11/28) — 상자 / 달력 안 작은 것 / 알약 */
+      --bg1: #111118;
+      --bg2: #1a1a24;
+      --bg3: #22222e;
+      --border: #333340;
+      --text1: #f0f0f0;
+      --text2: #aaaaaa;
+      --text3: #8a8a94;   /* 가장 연한 글자도 4.5:1 (12/1 가이드, hub/DESIGN.md) */
+      --sun: #e07070;
+      --sel: #3a3a4a;   /* 작은 달력 고른 날 채움 — 막대(bg3)보다 진하게 */
+      --text-dim: #72727c;   /* 흐린 날 숫자 전용 — 3:1 (구분 위한 예외) */
+      --sat: #7aacff;
+      --attended: #44aa66;
+      --custom: #a78bfa;
+      --custom-bg: rgba(167,139,250,0.16);
+      --today-band: rgba(255,255,255,0.07);
+      --custom-bd: rgba(167,139,250,0.36);
+      --on-custom: #111118;   /* 보라 채움 위 글자 — 다크는 연보라(#a78bfa)라 흰 글자가 2.7:1 이었다. 어두운 글자 7.4:1 (12/5) */
+    }
+    body.light {
+      --bg1: #f8f8f6;
+      --bg2: #ffffff;
+      --bg3: #f0f0ee;
+      --border: #e0e0dc;
+      --text1: #1a1a1a;
+      --text2: #555550;
+      --text3: #6b6b65;
+      --sun: #b04a4a;
+      --sel: #dadad5;
+      --text-dim: #8a8a84;
+      --sat: #2a5caa;
+      --attended: #2a8a4a;
+      --custom: #7c3aed;
+      --custom-bg: rgba(124,58,237,0.08);
+      --today-band: rgba(0,0,0,0.055);
+      --custom-bd: rgba(124,58,237,0.28);
+      --on-custom: #fff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overscroll-behavior: none; }
+    body {
+      background: var(--bg1); color: var(--text1);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    #app {
+      max-width: 480px; margin: 0 auto; position: relative;
+      /* 달력은 페이지 자체가 스크롤된다. 영역 안에서 스크롤되면
+         주소창이 접히지 않아 보이는 높이가 계속 좁아진다. */
+      min-height: var(--app-h, 100dvh);
+      display: flex; flex-direction: column;
+    }
+    /* iframe 을 띄울 때만 화면 높이에 고정한다. */
+    #app.frame-mode {
+      height: var(--app-h, 100dvh); min-height: 0; overflow: hidden;
+    }
+
+    .header {
+      flex-shrink: 0;
+      position: sticky; top: 0; z-index: 20;
+      background: var(--bg1); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 6px;
+      padding: 10px 12px;
+      padding-top: calc(10px + env(safe-area-inset-top));
+      transition: background 0.2s, border-color 0.2s;
+      overflow-x: auto;
+    }
+    .header-title {
+      font-size: 13px; font-weight: 700; flex: 1; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 56px;
+    }
+    .hbtn {
+      background: none; border: none; cursor: pointer; color: var(--text2);
+      font-size: 15px; padding: 5px 6px; border-radius: var(--r); line-height: 1;
+      flex-shrink: 0; transition: background 0.15s;
+    }
+    .hbtn:active { background: var(--bg3); }
+    #app-tabs { display: flex; gap: 6px; flex-shrink: 0; position: relative; }   /* 탭 끌기가 offsetLeft 를 이 줄 기준으로 잰다 */
+    /* 탭이 없으면 줄도 칸막이도 없다 (11/28) */
+    .header.no-tabs .hd-sep, .header.no-tabs #app-tabs { display: none; }
+    /* 첫 줄에 안 들어가면 탭만 둘째 줄로 — 옆으로 밀고, 오른쪽 끝은 흐리게 (11/28) */
+    .header.tabs-wrap { flex-wrap: wrap; overflow-x: hidden; row-gap: 8px; }
+    .header.tabs-wrap .hd-sep { display: none; }
+    .header.tabs-wrap #app-tabs {
+      flex: 0 0 calc(100% + 24px); margin: 0 -12px; padding: 0 12px;
+      overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+    }
+    .header.tabs-wrap #app-tabs::-webkit-scrollbar { display: none; }
+    .header.tabs-wrap #app-tabs.at-end { -webkit-mask-image: none; mask-image: none; }
+    /* 작품 탭 접기·펼치기 (12/3) — 접으면 둘째 줄 없음, 펼치면 위 tabs-wrap 모양(한 줄, 옆으로 밀기) */
+    .header.tabs-fold .hd-sep { display: none; }
+    .header.tabs-fold:not(.tabs-open) #app-tabs { display: none; }
+    .tabs-tog {
+      position: relative; font-size: var(--fs-s); font-weight: 700; font-family: inherit;
+      padding: 5px 9px; border-radius: var(--r-pill); background: var(--bg3); color: var(--text2);
+    }
+    .tabs-tog::after { content: ''; position: absolute; inset: -9px -3px; }   /* 누르는 영역 높이 44 (DESIGN 3절) */
+    .app-btn {
+      padding: 5px 10px; border-radius: var(--r-pill); font-size: var(--fs-c); font-weight: 700;
+      white-space: nowrap; flex-shrink: 0; cursor: pointer;
+      border: 1px solid var(--border); background: none; color: var(--text3);
+      transition: all 0.15s;
+    }
+    .app-btn:active { opacity: 0.7; }
+    /* 켠 탭(12/6 3차 3) — 바탕·테두리는 작품색 그대로, 글자만 라이트는 어둡게(oklch L ≤ .45)·다크는 밝게(L ≥ .72). 주간 이벤트 칩(.wk-ev)과 같은 식 */
+    .app-btn.on { background: color-mix(in srgb, var(--c) 16%, transparent); border-color: color-mix(in srgb, var(--c) 36%, transparent);
+                  color: color-mix(in srgb, var(--c) 45%, var(--text1)); }
+    @supports (color: oklch(from red l c h)) {
+      body.light .app-btn.on { color: oklch(from var(--c) min(l, .45) c h); }
+      body:not(.light) .app-btn.on { color: oklch(from var(--c) max(l, .72) c h); }
+    }
+    .app-btn-more { color: var(--text3); border-style: dashed; }
+    /* 탭 길게 눌러 옮기기 — 누르는 동안 글자 선택·메뉴가 뜨지 않게 */
+    .app-btn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .app-btn.tab-drag { opacity: 1; box-shadow: 0 4px 14px rgba(0,0,0,0.25); position: relative; z-index: 2; }
+    .tab-order-row { display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid var(--border); font-size: var(--fs-b); }
+    .tab-order-row:last-child { border-bottom: none; }
+    .tab-order-row .to-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hm-dim { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .hm-box { width: 100%; max-width: 340px; background: var(--bg2); border-radius: var(--r); padding: 18px 16px 10px; }
+    .hm-q { font-size: var(--fs-b); line-height: 1.6; margin-bottom: 12px; color: var(--text1); }
+    .tab-order-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+    .to-grip { color: var(--text3); font-size: 20px; padding: 2px 6px; cursor: grab; touch-action: none; }
+    .tab-order-row.tab-drag { background: inherit; box-shadow: 0 4px 14px rgba(0,0,0,0.25); position: relative; z-index: 2; border-radius: var(--r); }
+    #set-taborder { position: relative; display: flex; flex-direction: column; justify-content: center; }   /* 비었을 때 안내도 48px 줄 가운데 */
+
+    .app-list-note { font-size: var(--fs-c); color: var(--text3); font-weight: 500; margin-top: 2px; }
+    .app-list-eye, .app-list-mini {
+      background: none; border: 1px solid var(--border); color: var(--text3);
+      font-size: var(--fs-s); cursor: pointer; padding: 4px 7px; border-radius: var(--r);
+      line-height: 1; flex-shrink: 0;
+    }
+    .app-list-eye.on { border-color: transparent; }
+    .app-list-eye:active, .app-list-mini:active { background: var(--bg3); }
+
+    /* 아이콘 대신 현재 상태를 글자로 적는 버튼 */
+    .app-list-vis {
+      border: 1px solid var(--border); background: none; color: var(--text3);
+      font-size: var(--fs-c); font-weight: 700; font-family: inherit; cursor: pointer;
+      padding: 5px 9px; border-radius: var(--r); line-height: 1; flex-shrink: 0;
+      min-width: 42px; transition: all 0.15s;
+    }
+    .app-list-vis:active { background: var(--bg3); }
+    .app-list-vis.mode-show { color: var(--custom); border-color: var(--custom-bd); background: var(--custom-bg); }
+    .app-list-vis.mode-hide { color: var(--text3); border-style: dashed; }
+
+    /* 종료된 공연 접기 머리 */
+    .app-group {
+      display: flex; align-items: center; justify-content: space-between; width: 100%;
+      background: none; border: none; border-top: 1px solid var(--border);
+      color: var(--text3); font-size: var(--fs-s); font-weight: 700; font-family: inherit;
+      cursor: pointer; padding: 10px 2px 8px; margin-top: 6px;
+    }
+    .app-group:active { color: var(--text2); }
+    .app-group-caret { font-size: var(--fs-c); }
+    .preset-date { font-size: var(--fs-c); color: var(--text3); margin-right: 6px; flex-shrink: 0; }
+
+    #view-cal { flex: 1; overflow-x: clip; }   /* 달력이 미끄러질 때 옆으로 스크롤이 생기지 않게 */
+    #view-cal.hidden { display: none; }
+    /* 찾는 중에는 달력을 숨기고 결과만 */
+    #view-cal.searching > :not(#home-search) { display: none !important; }
+    #view-cal.hearting > :not(#home-hearts) { display: none !important; }
+    #home-hearts { padding: 4px 16px 24px; }
+    .hp-title { flex: 1; font-size: var(--fs-t); font-weight: 800; }
+    .hbtn-heart { color: #e0485a; font-size: 18px; }
+    .hp-vis { font-size: var(--fs-c); padding: 3px 8px; border-radius: var(--r); border: 1px solid var(--border); background: none; color: var(--text3); cursor: pointer; flex-shrink: 0; white-space: nowrap; }
+    .hp-vis { min-width: 40px; font-weight: 700; }
+    .hp-vis.on { background: var(--custom); border-color: var(--custom); color: var(--on-custom); }
+    /* 관심함 '위쪽 줄에 보이기' — ON/OFF 알약 대신 설정 창과 같은 스위치(12/5). 누르는 영역 48×44 */
+    .hp-sw { flex-shrink: 0; position: relative; }
+    .hp-sw::after { content: ''; position: absolute; inset: -10px -4px; }
+    .hp-link { display: block; margin: 16px auto 0; background: none; border: none; font-size: var(--fs-s); color: var(--text3); cursor: pointer; }
+    .hp-row { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-bottom: 1px solid var(--border); cursor: pointer; }
+    .hp-name { font-size: var(--fs-b); font-weight: 700; flex-shrink: 0; }
+    .hp-ended { display: block; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--border); padding: 12px 2px; font-size: var(--fs-b); color: var(--text3); cursor: pointer; font-family: inherit; }
+    /* 관심 작품 줄: 이름 아래 설명 — 360 에서 끝 날짜·남은 회차가 잘렸다 (12/5) */
+    .hp-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .hp-txt .hp-name { flex-shrink: 1; }
+    .hp-txt .hp-sub { white-space: normal; }
+    .hp-sub { font-size: var(--fs-s); color: var(--text3); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #home-search { padding: 4px 16px 12px; }
+    .hs-bar { display: flex; gap: 6px; align-items: center; position: sticky; top: 0; z-index: 3; background: var(--bg1); padding: 6px 0; }
+    .hs-bar .form-input { flex: 1; }
+    .hub-empty { margin: 4px 16px 12px; padding: 14px; border: 1px dashed var(--border); border-radius: var(--r); text-align: center; }
+    .hub-empty-t { font-size: var(--fs-b); font-weight: 800; margin-bottom: 4px; }
+    .hub-empty-s { font-size: var(--fs-s); color: var(--text3); margin-bottom: 10px; line-height: 1.5; }
+    .hs-bar #srch-q { padding-right: 40px; }
+    #srch-q::-webkit-search-cancel-button { display: none; }
+    #home-search .hs-bar .hs-close { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); }
+    .hs-close { background: none; border: none; padding: 6px 8px; cursor: pointer; }   /* ✕ 크기·누르는 영역은 sheets.css 닫기 공통 */
+
+    /* 기본은 숨김. 켜져 있으면 flex:1 로 달력과 화면을 반씩 나눠 가져
+       달력이 중간에서 잘린다. */
+    #app-frames { display: none; position: relative; }
+    #app-frames.active { display: block; flex: 1; }
+    .app-frame { position: absolute; inset: 0; border: none; display: none; width: 100%; height: 100%; }
+    .app-frame.active { display: block; }
+    /* 기타 공연 탭 — iframe 대신 허브가 그리는 목록 */
+    .extra-page { overflow-y: auto; padding: 14px 16px 40px; background: var(--bg1); }
+    .preset-kind { white-space: nowrap; font-size: var(--fs-c); font-weight: 600; color: var(--text3); border: 1px solid var(--border); border-radius: var(--r-s); padding: 1px 6px; margin-left: 4px; vertical-align: 2px; }
+    .xp-show { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; margin-bottom: 12px; }
+    .xp-name { font-size: var(--fs-t); font-weight: 800; }
+    .xp-info { font-size: var(--fs-s); color: var(--text3); margin-top: 4px; line-height: 1.5; }
+    .xp-ended { font-size: var(--fs-s); color: var(--text3); padding: 2px 2px 6px; }   /* 끝난 정보만 작품 탭 (12/6 3차 10) */
+    /* 회차 목록 — 찾기 작품 카드 목록과 같은 줄(.srch-sess .ml-b, search.css · 12/6). 상자 없이 날짜 사이 선만 */
+    .xp-list { margin-top: 10px; }
+    .xp-evs { margin-top: 8px; }
+
+    .cal-nav {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px 8px;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--text2); font-size: 22px;
+      cursor: pointer; padding: 4px 10px; border-radius: var(--r);
+    }
+    .nav-btn:active { background: var(--bg3); }
+    .cal-month { font-size: var(--fs-t); font-weight: 700; }
+
+    .cal-seg { display: flex; gap: 6px; padding: 0 12px 10px; }
+    .seg-btn {
+      flex: 1; padding: 7px 6px; border-radius: var(--r); cursor: pointer;
+      font-size: var(--fs-s); font-weight: 700; font-family: inherit;
+      border: 1px solid var(--border); background: none; color: var(--text3);
+      transition: all 0.15s;
+    }
+    .seg-btn.on { background: var(--custom-bg); border-color: var(--custom-bd); color: var(--custom); }
+    .seg-btn:active { opacity: 0.7; }
+    /* 누른 뒤 남는 브라우저 기본 테두리(안드로이드 주황)를 앱 보라로 — 키보드로 옮길 때만 보인다 (11/28) */
+    button:focus:not(:focus-visible) { outline: none; }
+    button:focus-visible { outline: 2px solid var(--custom-bd); outline-offset: 1px; }
+    .seg-filter { flex: 0 1 auto; padding: 7px 12px; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

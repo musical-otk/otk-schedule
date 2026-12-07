@@ -1,0 +1,264 @@
+    /* 월/주 토글, 주간·월간 달력, 칩, 달력 모양, 아래에서 올라오는 창 바탕 — index.html 에서 옮김. 순서: hub/README.md */
+    /* 월/주 — 붙어 있는 한 덩어리 토글 */
+    .seg-view { display: flex; flex: 0 0 auto; }
+    .seg-view .seg-btn { flex: 0 0 auto; padding: 7px 10px; }
+    .seg-view .seg-btn:first-child { border-radius: var(--r) 0 0 var(--r); }
+    .seg-view .seg-btn:last-child  { border-radius: 0 var(--r) var(--r) 0; margin-left: -1px; }
+    .seg-view .seg-btn.on { position: relative; z-index: 1; }   /* 겹친 1px 테두리 — 고른 쪽이 위에 (안 그러면 왼쪽을 골랐을 때 세로선이 가려짐) */
+    .set-dow { cursor: default; padding-top: 7px; padding-bottom: 7px; }
+    .set-dow .seg-btn { padding: 5px 12px; font-size: var(--fs-s); font-weight: 600; }   /* 고르는 칸이 항목 이름보다 커 보이지 않게 (11/28) */
+
+    /* ── 주간 보기 — 하루씩 세로로, 회차마다 캐스팅·좌석까지 펼친다 ── */
+    #cal-week { padding: 0 12px 88px; }
+    .wk-day { border-top: 1px solid var(--border); padding: 8px 0 6px; }
+    .wk-day-hd { display: flex; align-items: center; gap: 6px; padding: 2px 2px 6px;
+                 font-size: 13px; font-weight: 700; color: var(--text2); cursor: pointer; }
+    .wk-day-hd.sunday   { color: var(--sun); }
+    .wk-day-hd.saturday { color: var(--sat); }
+    .wk-day-hd .wk-today { font-size: 11px; font-weight: 800; color: var(--text2); }
+    .wk-empty { font-size: var(--fs-s); color: var(--text3); font-weight: 500; margin-left: 4px; }
+    .wk-sess { display: flex; gap: 10px; padding: 7px 8px; margin-bottom: 4px;
+               border-radius: var(--r-s); border: 1px solid transparent; cursor: pointer; }
+    .wk-sess:active { opacity: 0.7; }
+    /* 내 회차(예매·관람·기타 일정)만 작품 색으로 칠한다 — 배경색은 인라인.
+       예전엔 흰 배경 하나라 줄무늬처럼 보이고 예매로 읽히지 않았다. */
+    .wk-sess.mine .wk-bar { width: 4px; }
+    .wk-sess.transferred { opacity: 0.5; }
+    .wk-bar { width: 3px; border-radius: 2px; flex-shrink: 0; }
+    .wk-time { font-size: 13px; font-weight: 800; min-width: 40px; padding-top: 1px; }
+    .wk-body { flex: 1; min-width: 0; }
+    .wk-line1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-s); }
+    .wk-app { font-weight: 700; }
+    .wk-mark { font-size: var(--fs-c); font-weight: 700; }
+    .wk-mark.att { color: var(--attended); }
+    .wk-mark.booked { color: var(--custom); }
+    .wk-mark.trans { color: var(--text3); }
+    .wk-dot { font-size: var(--fs-c); color: var(--text3); margin: 0 -3px; }
+    .wk-seat { font-size: var(--fs-c); color: var(--text2); }
+    .wk-note { font-size: var(--fs-c); color: var(--text3); }
+    .wk-cast { font-size: var(--fs-s); color: var(--text2); margin-top: 3px; line-height: 1.5; word-break: keep-all; }
+    .wk-cast b { color: var(--text1); }
+    .wk-evs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .wk-ev { font-size: var(--fs-c); font-weight: 700; padding: 2px 7px; border-radius: var(--r-s); line-height: 1.4; }
+    /* 주간 작품색 — 작품색은 --c 로 받고, 다크에선 어두운 작품색(FATED·스위니토드·V에버애프터)을 밝혀 이름·이벤트 칩이 읽히게 (12/5).
+       color-mix 식을 먼저 두고 상대 색 oklch(from …) 을 아는 브라우저는 @supports 로 덮는다(달력 칩과 같은 방식) */
+    .wk-app { color: var(--c); }
+    .wk-bar { background: var(--c); }
+    .wk-ev { --cc: var(--c); background: color-mix(in srgb, var(--cc) 16%, transparent); color: var(--cc); border: 1px solid color-mix(in srgb, var(--cc) 36%, transparent); }
+    body:not(.light) .wk-app { color: color-mix(in srgb, var(--c) 62%, var(--text1)); }
+    body:not(.light) .wk-bar { background: color-mix(in srgb, var(--c) 62%, var(--text1)); }
+    body:not(.light) .wk-ev { --cc: color-mix(in srgb, var(--c) 45%, var(--text1)); }   /* 칩은 .72·45% — .66·62% 는 정보만 탭 페이지 바탕(bg2)에서 빨강 4.2:1 (12/5 리뷰 A8) */
+    @supports (color: oklch(from red l c h)) {
+      body:not(.light) .wk-app { color: oklch(from var(--c) max(l, .66) c h); }
+      body:not(.light) .wk-bar { background: oklch(from var(--c) max(l, .66) c h); }
+      body:not(.light) .wk-ev { --cc: oklch(from var(--c) max(l, .72) c h); }
+    }
+    /* 라이트 — 칩 글자만 어둡게(바탕·테두리는 작품색 그대로). 밝은 작품색 글자가 연한 바탕 위에서 2~3:1 이었다 (12/5 리뷰 A8) */
+    /* 작품 이름(.wk-app)도 라이트에선 어둡게 — 밝은 작품색(WBB 노랑 2.3)·내 일정 주황(연한 작품색 상자 위 1.9)이 안 읽혔다 (12/6 3차 3) */
+    body.light .wk-ev, body.light .wk-app { color: color-mix(in srgb, var(--c) 45%, var(--text1)); }
+    @supports (color: oklch(from red l c h)) {
+      body.light .wk-ev, body.light .wk-app { color: oklch(from var(--c) min(l, .45) c h); }
+    }
+    /* 오늘 — 칸 전체를 띄워 한눈에 찾게 한다 */
+    /* 오늘 — 카드 대신 가로 회색 띠. 내 예매 카드(작품 색)가 그 위에서 잘 보이게 */
+    .wk-day.today { background: var(--today-band); box-shadow: 0 0 0 100vmax var(--today-band); clip-path: inset(0 -100vmax); }
+    .wk-day.today .wk-day-hd { color: var(--text1); font-size: 14px; }
+    .wk-day.past .wk-day-hd { opacity: 0.55; }
+
+    .filter-summary {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--custom-bg); border: 1px solid var(--custom-bd);
+      color: var(--custom); border-radius: var(--r); padding: 9px 12px;
+      font-size: var(--fs-s); font-weight: 700; margin-bottom: 10px;
+    }
+    .filter-clear {
+      background: none; border: 1px solid var(--custom-bd); color: var(--custom);
+      font-size: var(--fs-c); font-weight: 700; font-family: inherit; cursor: pointer;
+      padding: 4px 10px; border-radius: var(--r); flex-shrink: 0;
+    }
+    /* 배우 필터의 작품별 소제목 */
+    .filter-group {
+      display: flex; align-items: center; gap: 6px; width: 100%;
+      background: none; border: none; font-family: inherit; cursor: pointer; text-align: left;
+      font-size: var(--fs-b); font-weight: 700; color: var(--text2); padding: 10px 2px;
+    }
+    .filter-group:active { opacity: 0.7; }
+    .filter-group-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .filter-group-name { flex-shrink: 0; }
+    .filter-group-picked {
+      flex: 1; min-width: 0; font-size: var(--fs-c); font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .filter-group .app-group-caret { margin-left: auto; color: var(--text3); }
+
+    .cal-grid { padding: 0 10px 24px; }
+    .cal-dow { display: grid; grid-template-columns: repeat(7,1fr); margin-bottom: 4px; }
+    .dow-cell { text-align: center; font-size: 11px; color: var(--text3); padding: 4px 0; font-weight: 600; }
+    .dow-cell.sun { color: var(--sun); }
+    .dow-cell.sat { color: var(--sat); }
+
+    .cal-days { display: grid; grid-template-columns: repeat(7,1fr); gap: 4px; }
+    .cal-cell {
+      display: flex; flex-direction: column; align-items: center; min-width: 0;
+      padding: 6px 3px 6px; border-radius: var(--r-s); min-height: 58px; cursor: default;
+    }
+    .cal-cell.has-schedule { background: var(--bg2); }
+    .cal-cell.clickable    { cursor: pointer; }
+    .cal-cell.clickable:active { background: var(--bg3); }
+
+    .date-wrap { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; margin-bottom: 3px; }
+    .date-num  { font-size: 13px; color: var(--text2); font-weight: 500; line-height: 1; }
+    .cal-cell.sunday   .date-num { color: var(--sun); }
+    .cal-cell.saturday .date-num { color: var(--sat); }
+    .cal-cell.today .date-wrap   { background: var(--text1); border-radius: 50%; }
+    .cal-cell.today .date-num    { color: var(--bg1); font-weight: 700; }
+
+    .attended-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--attended); margin-bottom: 2px; }
+
+    .badges { display: flex; flex-direction: column; gap: 3px; align-items: stretch; width: 100%; padding: 0 2px; min-width: 0; }
+
+    /* 관람/예매한 회차만 칩으로 강조한다. 윗줄 시각, 아랫줄 작품 이름 —
+       작품이 많아져 색만으로는 구분이 안 됐다. 긴 이름은 앞만 보이고 … */
+    .sess-card {
+      border-radius: var(--r-s); padding: 2px 4px; width: 100%; min-width: 0; overflow: hidden;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0 3px;
+    }
+    .sess-card-name { flex-basis: 100%; min-width: 0; font-size: 8px; font-weight: 600; line-height: 1.3;
+                      letter-spacing: -0.4px; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* 시각이 남는 폭을 먹고, 뒤에 붙는 표시들은 오른쪽에 차례로 놓인다 */
+    .sess-card-time { flex: 1; min-width: 0;
+                      font-size: 9px; font-weight: 800; line-height: 1.4; letter-spacing: -0.3px;
+                      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* ↪ 는 이름 줄 앞에, 같은 회차 여러 장은 시각 옆 세로 점(최대 3) — ×2 를 시각 옆에 두면 칸이 좁아 시각이 '1…'로 잘렸다 (11/20) */
+    .sess-card-dots { display: flex; flex-direction: column; gap: 1px; flex-shrink: 0; align-self: center; }
+    .sess-card-dots i { display: block; width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+    .sess-card-name b { font-weight: 800; opacity: 1; }
+    .sess-card-icons { font-size: 8px; font-weight: 700; line-height: 1; flex-shrink: 0; opacity: 0.75; }
+    /* 사진 있음. 🖼️ 이모지는 시각을 밀어내서 칩 색을 그대로 쓰는 점으로 바꿨다. */
+    .sess-card-pic { width: 4px; height: 4px; border-radius: 50%; flex-shrink: 0;
+                     background: currentColor; opacity: 0.8; }
+    /* 양도 — 표는 있었지만 안 봤다. 관람과 헷갈리지 않게 흐리게. */
+    .sess-card.transferred { opacity: 0.5; }
+    /* 미정 — 볼지 고민 중. 속을 비우고 점선 (11/20) */
+    .sess-card.tentative { background: transparent !important; border-style: dashed !important; border-width: 1.5px !important; border-color: currentColor !important; }
+    .wk-sess.tentative { border-style: dashed !important; }
+    .mark-tent { font-size: var(--fs-c); font-weight: 700; color: var(--text3); border: 1px dashed var(--text3); border-radius: 4px; padding: 0 5px; }
+    .sess-card.transferred .sess-card-time { text-decoration: line-through; }
+    /* 캐스팅의 첫공·막공 — 굵게 대신 이름 뒤 작은 회색 글자 (굵게는 켜 둔 관심 배우, 11/29) */
+    .fl-tag { font-size: var(--fs-c); font-weight: 400; color: var(--text3); white-space: nowrap; }
+
+    /* 안 가는 회차 — 회차가 적으면 시각을 그대로 적는다. */
+    .sess-dim { display: flex; align-items: center; gap: 3px; padding: 0 2px; min-width: 0;
+                font-size: 8.5px; font-weight: 600; line-height: 1.5; color: var(--text3); }
+    /* 큰 달력 막대·눈금 작품색 — 다크에선 어두운 작품색(FATED 등)을 주간 보기처럼 밝힌다 (12/5) */
+    .sess-dim i, .sess-axis i { background: var(--c); }
+    body:not(.light) .sess-dim i, body:not(.light) .sess-axis i { background: color-mix(in srgb, var(--c) 62%, var(--text1)); }
+    @supports (color: oklch(from red l c h)) { body:not(.light) .sess-dim i, body:not(.light) .sess-axis i { background: oklch(from var(--c) max(l, .66) c h); } }
+    .sess-dim i { width: 3px; height: 7px; border-radius: 1px; flex-shrink: 0; display: block; }
+    .sess-dim span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sess-dim { flex-wrap: wrap; column-gap: 3px; row-gap: 0; }
+    .sess-dim .sess-dim-name { flex-basis: 100%; padding-left: 0; font-size: 7.5px; font-weight: 500; line-height: 1.3; letter-spacing: -0.4px; }
+
+    /* 회차가 몰린 날만 시간 축으로 접는다. 눈금의 좌우 위치가 곧 시각. */
+    .sess-axis { position: relative; height: 10px; width: 100%; margin-top: 1px;
+                 border-top: 1px solid var(--border); }
+    .sess-axis i { position: absolute; top: 2px; width: 3px; height: 6px; border-radius: 1px;
+                   transform: translateX(-50%); display: block; }
+    .axis-legend { font-size: 8px; color: var(--text3); text-align: center;
+                   padding: 6px 0 0; letter-spacing: 0.2px; }
+
+    .fab {
+      /* 페이지가 스크롤되므로 fixed. 480px 폭 기준으로 오른쪽에 붙인다. */
+      position: fixed; right: max(16px, calc(50% - 240px + 16px));
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      width: 44px; height: 44px; border-radius: 50%;
+      background: var(--custom); color: var(--on-custom);
+      border: none; font-size: 22px; cursor: pointer; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 3px 14px rgba(0,0,0,0.35);
+      z-index: 30;
+    }
+    .fab:active { opacity: 0.8; }
+    /* ── 디자인 정리 (11/28) ──
+       위쪽: 선 아이콘(⚙ 통계 찾기) + ♥ 만 색, 탭 앞 구분선 / 도구줄: 두 칸 스위치 두 개 + 슬라이더 필터
+       달력: 날짜 칸 카드 없이 한 바탕, 오늘은 보라 원 / 칩: 테두리 없이 채움만, 글씨는 작품 색을 화면 글자색과 섞어
+       어느 작품 색이든 읽히게(다크의 진회색 FATED 가 안 보였다) */
+    .hbtn svg { width: 19px; height: 19px; display: block; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .hd-sep { width: 1px; height: 20px; background: var(--border); margin: 0 4px 0 2px; flex-shrink: 0; }
+    .cal-seg { gap: 8px; align-items: stretch; }
+    .cal-seg .seg-view { display: flex; background: var(--bg3); border-radius: 999px; padding: 3px; flex: 0 0 auto; }
+    .cal-seg .seg-view.seg-mode { flex: 1; }
+    .cal-seg .seg-view .seg-btn { border: none; border-radius: 999px; margin: 0; background: none; padding: 6px 13px; }
+    .cal-seg .seg-view.seg-mode .seg-btn { flex: 1; }
+    .cal-seg .seg-view .seg-btn.on { background: var(--bg2); color: var(--custom); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+    .seg-filter { flex: 0 0 36px; border-radius: 999px; padding: 0; display: flex; align-items: center; justify-content: center; color: var(--text2); }
+    .seg-filter svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; }
+    .cal-cell.has-schedule { background: transparent; }
+    .cal-cell.today .date-wrap { background: var(--custom); }
+    .cal-cell.today .date-num { color: var(--on-custom); }
+    /* 달력 모양 (11/29) — 설정 '달력 모양'. 기본 '색 글씨': 회색 칩에 시각만 작품색, 이름은 회색.
+       '색 바탕'(.chip-fill 아래): 작품색 옅은 바탕 + 같은 색 글씨. 칩 color(=currentColor)는 시각 색이라 여러 장 점·사진 점·미정 점선도 작품색.
+       상대 색 oklch(from …) 은 var() 를 품어 모르는 브라우저에서도 선언이 버려지지 않고 '없음'이 된다 — 그래서 color-mix 식을 먼저 두고 @supports 로 덮는다 */
+    .sess-card { --c: #888; border: none; border-radius: var(--r-s); padding: 3px 4px;
+                 background: var(--bg3); color: var(--c); }
+    .sess-card .sess-card-name { color: var(--text2); opacity: 1; }
+    body:not(.light) .sess-card { color: color-mix(in srgb, var(--c) 62%, var(--text1)); }
+    .chip-fill .sess-card { background: color-mix(in srgb, color-mix(in srgb, var(--c) 75%, var(--text1)) 20%, transparent); color: color-mix(in srgb, var(--c) 62%, var(--text1)); }
+    .chip-fill .sess-card .sess-card-name { color: inherit; opacity: 0.85; }
+    @supports (color: oklch(from red l c h)) {
+      body:not(.light) .sess-card { color: oklch(from var(--c) max(l, .66) c h); }
+      body.light .sess-card { color: oklch(from var(--c) min(l, .5) c h); }   /* 라이트 색 글씨 시각 — 밝은 작품색이 --bg3 위 4.1:1(설정 미리보기, 12/6 3차 3) */
+      .chip-fill .sess-card { --cr: oklch(from var(--c) min(l, .48) c h); background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--cr); }
+      body:not(.light) .chip-fill .sess-card { --cr: oklch(from var(--c) max(l, .72) c h); background: color-mix(in srgb, var(--cr) 20%, transparent); color: var(--cr); }
+      body.light .chip-fill .sess-card { color: var(--cr); }   /* 위 라이트 색 글씨 줄이 색 바탕을 덮지 않게 */
+    }
+    .sess-card .sess-card-time { font-size: 8.5px; }
+    .fab { width: 42px; height: 42px; box-shadow: 0 3px 10px rgba(0,0,0,0.22); }
+
+    .cal-all-hint { text-align: center; padding: 14px 16px 0; color: var(--text3); font-size: var(--fs-s); }
+    .loading { text-align: center; padding: 48px 16px; color: var(--text3); font-size: var(--fs-b); }
+
+    .toast {
+      /* 위에서 내려온다(12/5) — 아래 버튼 줄(저장·회차 자세히 버튼)을 가리지 않게. 머리 아이콘 위에 떠도 pointer-events:none 이라 누르는 데 지장 없음 */
+      position: fixed; left: 50%; transform: translateX(-50%) translateY(-12px);
+      top: calc(10px + env(safe-area-inset-top)); bottom: auto;
+      background: var(--text1); color: var(--bg1); border: none;
+      padding: 10px 16px; border-radius: var(--r); font-size: var(--fs-b); font-weight: 600; line-height: 1.45;
+      width: max-content; max-width: min(88vw, 420px); text-align: center; word-break: keep-all; overflow-wrap: anywhere;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.16);
+      z-index: 9500;   /* 창(.overlay 200)·사진 뷰어(400)·확인 상자(.hm-dim 9000) 위 */
+      opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast-detail { margin-top: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--bg1) 30%, transparent);
+      font-size: var(--fs-c); font-weight: 400; line-height: 1.45; text-align: left; white-space: pre-line;
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+
+    /* 이모지 🔄 는 색이 제멋대로라 옆의 ☀️ ⚙️ 와 따로 놀았다. currentColor 를 따르는 선 아이콘. */
+    .hbtn-icon { display: inline-flex; align-items: center; justify-content: center; padding: 6px; }
+    .hbtn-icon svg { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hbtn-icon.spinning svg { animation: spin 0.8s linear infinite; }
+
+    .overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.48);
+      top: var(--vv-top, 0px); bottom: auto; height: var(--vv-h, 100%);
+      display: flex; align-items: flex-end; z-index: 200;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    .overlay.open { opacity: 1; pointer-events: all; }
+    .sheet {
+      width: 100%; max-width: 480px; margin: 0 auto;
+      background: var(--bg2); border-radius: 20px 20px 0 0;
+      padding-bottom: calc(20px + env(safe-area-inset-bottom));
+      transform: translateY(100%); overflow-y: auto;
+      transition: background 0.2s, transform 0.26s cubic-bezier(.32,.72,0,1);
+    }
+    .overlay.open .sheet { transform: translateY(0); }
+    .sheet-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 12px auto 0; }
+
+
+    /* 주간 보기 이벤트 — 다른 목록처럼 회색 글자 한 줄 (12/6 B3). 색 칩은 뺐다 */
+    #cal-week .wk-evs { gap: 0 6px; margin-top: 3px; }
+    #cal-week .wk-ev, body.light #cal-week .wk-ev, body:not(.light) #cal-week .wk-ev { background: none; border: none; padding: 0; color: var(--text3); font-weight: 500; }
+    #cal-week .wk-ev + .wk-ev::before { content: '·'; margin-right: 6px; color: var(--text3); }

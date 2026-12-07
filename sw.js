@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'otk-schedule-0.18.5';   // 0.가운데.끝 — 기능 추가는 가운데, 고침은 끝 (v181 다음부터, 11/23)
+﻿const CACHE_NAME = 'otk-schedule-0.19.0';   // 0.가운데.끝 — 기능 추가는 가운데, 고침은 끝 (v181 다음부터, 11/23)
 // 테스트 사본(/otk-test/)에서도 그대로 돌게 sw.js 위치에서 구한다
 const BASE = self.location.pathname.replace(/\/sw\.js$/, '');
 
@@ -6,6 +6,26 @@ const PRECACHE_URLS = [
   BASE + '/',
   BASE + '/index.html',
   BASE + '/manifest.json',
+  // 허브 화면 코드 — index.html 이 부르는 hub/ 파일 전부. 하나라도 빠지면 오프라인으로 열 때 깨진다 (_tests/lint.py 가 확인)
+  BASE + '/hub/base.css',
+  BASE + '/hub/search.css',
+  BASE + '/hub/calendar.css',
+  BASE + '/hub/sheets.css',
+  BASE + '/hub/apps.js',
+  BASE + '/hub/tabs.js',
+  BASE + '/hub/extra.js',
+  BASE + '/hub/prefs.js',
+  BASE + '/hub/custom.js',
+  BASE + '/hub/calendar.js',
+  BASE + '/hub/day.js',
+  BASE + '/hub/settings.js',
+  BASE + '/hub/import.js',
+  BASE + '/hub/restore-stats.js',
+  BASE + '/hub/catalog.js',
+  BASE + '/hub/search.js',
+  BASE + '/hub/app-form.js',
+  BASE + '/hub/notes.js',
+  BASE + '/hub/init.js',
 ];
 
 self.addEventListener('install', event => {
@@ -44,7 +64,9 @@ self.addEventListener('fetch', event => {
   // HTML · JSON(작품 목록·스케줄·정보만 작품·show-info) — 네트워크 우선, 끊기면 캐시.
   // JSON 을 캐시 우선으로 두면 apps.json · shows/*.json 이 허브 버전을 올리기 전까지 안 바뀐다.
   const isHtml = req.mode === 'navigate' || url.pathname === BASE + '/' || url.pathname.endsWith('.html');
-  if (isHtml || inAppFolder || url.pathname.endsWith('.json')) {
+  // hub/ 의 CSS·JS 는 예전에 index.html 안에 있던 코드라 index.html 과 같이 네트워크 우선 — 캐시 우선이면 html 과 코드 버전이 어긋날 수 있다
+  const isHubCode = url.pathname.startsWith(BASE + '/hub/');
+  if (isHtml || inAppFolder || isHubCode || url.pathname.endsWith('.json')) {
     event.respondWith(
       fresh(req)
         .then(response => {
