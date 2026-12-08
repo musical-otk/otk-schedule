@@ -900,14 +900,15 @@
     // 정보만 작품: show 파일 rewatch { card:[{count,reward,short?}], images:['…'] } / 앱 작품: show-info rewatchCard.milestones. 재관람 할인율은 안 씀(12/4 사용자 — 도장 혜택과 섞여 헷갈림)
     // '공식 안내'는 공식 안내 이미지(사진 뷰어) — 링크로 나가지 않는다. 이미지 경로는 그 파일 기준(정보만 = shows/, 앱 = 앱 폴더)
     const rewatchRow = (info, ai) => {
-      const rw = info.rewatch || {}, rc = ai.rewatchCard || {};
+      // 앱마다 칸 이름이 다르다(12/7): rewatchCard(fated·ripley…) · stampCard(나르치스) · rewatch(에버) · membershipCard(샤이닝), 횟수는 count 또는 at
+      const rw = info.rewatch || {}, rc = ai.rewatchCard || ai.stampCard || ai.rewatch || ai.membershipCard || {};
       const ms = rw.card || rc.milestones || [];
       const base = info.rewatch ? 'shows/' : ((getApps().find(a => a.id === _srchSel.key) || allPresets().find(p => p.id === _srchSel.key)) || {}).appUrl || '';
       const imgs = (rw.images || rc.images || []).map(u => /^(https?:)?\//.test(u) ? u : base + u);
       if (!ms.length && !imgs.length) return '';
       window._rwImgs = imgs;
       return `<div class="srch-cast srch-rw"><div class="srch-cast-row srch-rw-row"><span class="srch-cast-lbl">재관람 혜택</span><div class="ml-evl">${
-        ms.map(m => `<span><b>${m.count}회</b> ${escHtml(m.short || m.reward || '')}</span>`).join('')}${
+        ms.map(m => `<span><b>${m.count ?? m.at}회</b> ${escHtml(m.short || m.reward || '')}</span>`).join('')}${
         imgs.length ? `<button class="srch-rw-img" onclick="openPhotoViewer(window._rwImgs,0)">공식 안내</button>` : ''}</div></div></div>`;
     };
     // 배우 한 명 — 나오는 작품(아이콘)과 회차를 공연과 같은 목록으로

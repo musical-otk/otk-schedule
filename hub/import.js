@@ -218,12 +218,26 @@
     };
     rd.readAsText(f, 'utf-8');
   }
+  // ── 빈 좌석·가격 채우기 (12/8) ── 좌석 없이 적어 둔 표가 있는 회차에 좌석·가격이 있는 줄이 오면 그 표에 채운다
+  // 좌석이 비었다 = 기록 창 좌석 칸(열·번)이 비었다. 층만 있는 표도 빈 좌석으로 본다(층은 비었을 때만 채운다)
+  const impBlank = v => v == null || v === '';
+  const impSeatEmpty = t => impBlank(t.seatZone) && impBlank(t.seatRow) && impBlank(t.seatNumber);
+  // 이 줄로 채울 수 있는 것 — 좌석(그 작품 기록 모양대로)·가격. 좌석표에 없는 자리는 채우지 않는다(새 표라면 메모로 갈 것). 없으면 null
+  function impFillOf(r, w) {
+    const seat = impSeat(r['좌석']), price = Math.round(parseFloat(r['금액'])) || null;
+    let st = null;
+    if (seat && w.kind === 'data') st = { ...seat };
+    else if (seat) { const a = impAppSeat(seat, _seatPlans[w.id]); if (!a.bad && !impSeatEmpty(a)) st = { seatFloor: a.seatFloor, seatZone: a.seatZone, seatNumber: a.seatNumber }; }
+    return st || price ? { seat: st, price } : null;
+  }
+  const impSameSeat = (t, st) => !!st && !impSeatEmpty(t) && ['seatZone', 'seatRow', 'seatNumber'].every(k => String(t[k] ?? '').toUpperCase() === String(st[k] ?? '').toUpperCase());
   // 한 줄을 어디에 넣을지 정한다 — 넣지는 않는다
   function impPlan() {
     const led = jget(IMPORT_KEY, {}), works = catalog('all').works.filter(w => w.kind !== 'extra');
     const byName = works.map(w => [impNorm(w.fullName || w.name), w]).concat(works.map(w => [impNorm(w.name), w]));
     const custom = getCustom(), att = getAttended();
     const out = { empty: 0, out: 0, list: [] };
+    const claimed = new Set(), hitN = {};   // 채울 표는 줄 순서대로 한 장씩 / 회차마다 좌석·가격 있는 줄 수
     const y0 = todayStr.slice(0, 4);
     for (const r of _imp.rows) {
       if (!r['제목']) { out.empty++; continue; }
@@ -247,8 +261,18 @@
       let kind = s ? 'match' : 'show';
       if (s && w.kind !== 'data' && !impAppOk(w)) kind = 'show';   // 좌석표가 없는 옛 전용 앱은 공연 일정으로
       const item = { r, key, ds, time, w, s, kind };
+      const mine = kind === 'match' ? (att[ds] || []).filter(x => recHit(x, w.id, s)) : [];
       if (led[key]) item.state = 'again';                                  // 예전에 가져온 줄
-      else if (kind === 'match' && (att[ds] || []).some(x => recHit(x, w.id, s))) item.state = 'have';
+      else if (mine.length) {
+        // 그 회차에 내 표가 있다 — 같은 좌석 표가 있으면 이미 있음 / 좌석 빈 표가 남았으면 그 표에 채움 /
+        // 표보다 줄이 많으면 남는 줄은 새 표 / 그 밖은 이미 있음 (좌석·가격 없는 줄은 예전처럼 이미 있음)
+        const fill = impFillOf(r, w), gk = w.id + '|' + ds + '|' + (s.time || '') + '|' + (s._showId || '');
+        const n = fill ? (hitN[gk] = (hitN[gk] || 0) + 1) : 0;
+        const t = fill && !mine.some(x => impSameSeat(x, fill.seat))
+          && mine.find(x => !claimed.has(w.id + '|' + x.rid) && impSeatEmpty(x) && (fill.seat || !x.price));
+        if (t) { claimed.add(w.id + '|' + t.rid); Object.assign(item, { state: 'fill', rid: t.rid, fill }); }
+        else item.state = fill && n > mine.length && !mine.some(x => impSameSeat(x, fill.seat)) ? 'new' : 'have';
+      }
       // 내 일정과 겹치는지 — 같은 날·같은 시간 + 이름이 띄어쓰기만 빼고 같으면 건너뛴다(낮·밤 구분)
       else if (kind === 'show' && custom.some(e => e.date === ds && (e.time || '') === time && [r['제목'], impShowName(r['제목'])].some(t => noSpace(t) === noSpace(e.name)))) item.state = 'have';
       else item.state = 'new';
@@ -259,13 +283,13 @@
   // 붙여넣은·링크로 온 일정은 무엇이 어디로 들어가는지 한 줄씩 보여 준다 — 숫자만으로는 뭔지 알 수 없었다(11/19)
   function impListHtml(L) {
     const tag = x => x.state === 'have' ? ['이미 있음', 'off'] : x.state === 'again' ? ['예전에 넣음', 'off']
-      : x.kind === 'match' ? [x.r._tent ? '🎫 예매 기록 · 미정' : '🎫 예매 기록', 'on'] : [x.r._sold ? '🎭 내 일정 · 양도' : x.r._tent ? '🎭 내 일정 · 미정' : '🎭 내 일정', ''];
+      : x.state === 'fill' ? ['좌석 채움', 'on'] : x.kind === 'match' ? [x.r._tent ? '🎫 예매 기록 · 미정' : '🎫 예매 기록', 'on'] : [x.r._sold ? '🎭 내 일정 · 양도' : x.r._tent ? '🎭 내 일정 · 미정' : '🎭 내 일정', ''];
     // 항목마다 체크 — 끄면 그 일정만 빼고 넣는다 (11/19)
     const row = (x, i) => {
       const r = x.r, [t, c] = tag(x);
-      const can = x.state === 'new' || (x.state === 'again' && _imp.take.again), skip = (_imp.skip || {})[x.key];
+      const can = x.state === 'new' || (x.state === 'fill' && _imp.take.fill) || (x.state === 'again' && _imp.take.again), skip = (_imp.skip || {})[x.key];
       const sub = [r['장소'], r['좌석'], r['금액'] ? Number(r['금액']).toLocaleString() + '원' : ''].filter(Boolean).join(' · ');
-      return `<label class="imp-item${c === 'off' && !can || skip ? ' off' : ''}"><div class="imp-item-main">${can ? `<input type="checkbox" ${skip ? '' : 'checked'} onchange="impToggle(${i})">` : ''}<span class="imp-item-when">${ymdDow(x.ds)}${x.time ? ' ' + x.time : ''}</span>
+      return `<label class="imp-item${(c === 'off' || x.state === 'fill') && !can || skip ? ' off' : ''}"><div class="imp-item-main">${can ? `<input type="checkbox" ${skip ? '' : 'checked'} onchange="impToggle(${i})">` : ''}<span class="imp-item-when">${ymdDow(x.ds)}${x.time ? ' ' + x.time : ''}</span>
         <b>${escHtml(x.w && x.kind === 'match' ? (x.w.fullName || x.w.name) : impShowName(r['제목']))}</b><span class="imp-item-tag ${c}">${t}</span></div>
         ${sub ? `<div class="imp-item-sub">${escHtml(sub)}</div>` : ''}</label>`;
     };
@@ -283,6 +307,9 @@
     const P = impPlan(), L = P.list, skip = _imp.skip || {};
     const cnt = (k, st) => L.filter(x => x.kind === k && x.state === st && !skip[x.key]).length;
     const again = L.filter(x => x.state === 'again').length, have = L.filter(x => x.state === 'have').length;
+    // 빈 좌석·가격 채우기 — 채울 줄이 있으면 처음엔 켜 둔다 (12/8)
+    const fills = L.filter(x => x.state === 'fill').length;
+    if (_imp.take.fill === undefined && fills) _imp.take.fill = true;
     const chk = (k, label, n) => `<label class="imp-row"><input type="checkbox" ${_imp.take[k] ? 'checked' : ''} onchange="_imp.take.${k}=this.checked;renderImport()"> ${label} <b>${n}</b></label>`;
     const R = _imp.range, rb = (v, l) => `<button class="${R === v ? 'on' : ''}" onclick="_imp.range='${v}';renderImport()">${l}</button>`;
     box.innerHTML = `<div class="rs-box imp">
@@ -292,6 +319,7 @@
       ${R === 'custom' ? `<div class="imp-range"><input type="month" value="${_imp.from}" onchange="_imp.from=this.value;renderImport()"> ~ <input type="month" value="${_imp.to}" onchange="_imp.to=this.value;renderImport()"></div>` : ''}
       ${_imp.paste ? impListHtml(L) : ''}
       ${chk('match', 'mu:di 회차에 예매 기록으로', cnt('match', 'new'))}
+      ${fills ? chk('fill', '빈 좌석·가격 채우기', cnt('match', 'fill')) : ''}
       ${chk('show', '🎭 공연 일정으로 (다른 시즌·없는 작품)', cnt('show', 'new'))}
       ${again ? chk('again', '예전에 가져온 것 다시 넣기', again) : ''}
       <div class="imp-note">이미 기록 있음 ${have} · 기간 밖 ${P.out} · 빈 줄 ${P.empty} — 넣지 않아요</div>
@@ -299,14 +327,29 @@
   }
   async function applyImport() {
     const P = impPlan(), led = jget(IMPORT_KEY, {});
-    const go = P.list.filter(x => !(_imp.skip || {})[x.key] && ((x.state === 'new' && _imp.take[x.kind]) || (x.state === 'again' && _imp.take.again && _imp.take[x.kind])));
+    const go = P.list.filter(x => !(_imp.skip || {})[x.key] && ((x.state === 'new' && _imp.take[x.kind]) || (x.state === 'fill' && _imp.take.fill)
+      || (x.state === 'again' && _imp.take.again && _imp.take[x.kind])));
     if (!go.length) { toast('넣을 게 없어요'); return; }
     // 되돌리기 — 복원과 같은 자리(직전 상태 한 번)
     const before = {}; backupKeys().forEach(k => { before[k] = localStorage.getItem(k); });
     const custom = getCustom(), notes = getNotes();
-    let nMatch = 0, nShow = 0;
+    let nMatch = 0, nShow = 0, nFill = 0;
     try {
     for (const x of go) {
+      if (x.state === 'fill') {
+        // 고르게 된 표 한 장에 빈 칸만 — 좌석(열·번, 층은 비었을 때만)·가격. 상태·메모·회차 메모·사진·id 는 그대로 (12/8)
+        // 저장은 기록 창과 같은 곳(그 작품 기록 키 — 전용 앱은 앱 저장소 <앱>_records)
+        const app = getApps().find(a => a.id === x.w.id); if (!app) continue;
+        const list = extraRecords(app.recordsKey), i = list.findIndex((t, k) => (t.id || '#' + k) === x.rid);
+        if (i < 0) continue;
+        const t = list[i], f = x.fill;
+        if (f.seat && impSeatEmpty(t)) Object.entries(f.seat).forEach(([k, v]) => { if (!impBlank(v) && impBlank(t[k])) t[k] = v; });
+        if (f.price && !Number(t.price)) t.price = f.price;
+        t.updatedAt = new Date().toISOString();
+        saveExtraRecords(list, app.recordsKey); nFill++;
+        led[x.key] = 1;
+        continue;
+      }
       const r = x.r, seat = impSeat(r['좌석']), price = Math.round(parseFloat(r['금액'])) || null;
       const memo = [r['구매처'], r['리뷰/메모'], seat || !r['좌석'] ? '' : '좌석 ' + r['좌석']].filter(Boolean).join(' · ');
       if (x.kind === 'match') {
@@ -351,6 +394,6 @@
     }
     if (!saveUndo(before)) toast('저장 공간이 모자라 되돌리기는 남기지 못했어요');
     _imp = null;
-    toast(`가져왔어요 · 예매 기록 ${nMatch} · 공연 일정 ${nShow}`);
+    toast(`가져왔어요 · 예매 기록 ${nMatch}${nFill ? ` · 좌석 채움 ${nFill}` : ''} · 공연 일정 ${nShow}`);
     setTimeout(() => location.reload(), 700);
   }

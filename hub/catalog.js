@@ -93,12 +93,13 @@
       return;
     }
     const doneTag = '<small class="fx-end">종료</small>';
-    // 관심 작품 — 종료된 작품도 꺼 뒀거나 보는 기간에 공연이 있으면 접지 않는다
+    // 관심 작품 — 종료된 작품은 아래 '종료된 작품 N ▾'로 접는다. 지난 달을 볼 때 그 기간에 공연이 있으면만 접지 않는다.
+    // 꺼 둔 종료 작품도 접는다 — 모두 꺼 두면 종료 작품이 진행 중 작품 위에 섞여 길어졌다(12/7). 꺼 둔 수는 맨 위 'N개 꺼 둠'이 알려 준다
     const works = H.works.map(id => apps.find(a => a.id === id)).filter(Boolean);
     // '보는 기간' 우선은 지난 달을 볼 때만 — 이번 달에 막공한 작품(다이브 11/8)이 진행 중 작품보다 앞에 서던 것 (11/28)
     const wInView = a => vr[1] < todayStr && (schedules[a.id] || []).some(s => s.date >= vr[0] && s.date <= vr[1]);
-    const keepOut = a => !isFinished(a.id) || !workOn(f, a.id) || wInView(a);
-    const shown = works.filter(keepOut), folded = works.filter(a => !keepOut(a));
+    const keepOut = a => !isFinished(a.id) || wInView(a);
+    const shown = works.filter(keepOut).sort((a, b) => isFinished(a.id) - isFinished(b.id)), folded = works.filter(a => !keepOut(a));   // 진행 중 먼저
     const wRow = a => { const on = workOn(f, a.id);
       return `<button class="fx-li${on ? '' : ' off'}" role="switch" aria-checked="${on}" onclick="toggleWorkOn('${a.id}')">
         <span class="fx-ico">${escHtml(a.icon || '🎭')}</span><span class="fx-t">${escHtml(a.name)}${isFinished(a.id) ? ' ' + doneTag : ''}</span>${fxSw(on)}</button>`; };
