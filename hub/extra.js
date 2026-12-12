@@ -38,8 +38,14 @@
       // 지난 회차 단추는 찾기 작품 카드와 같은 글·모양('지난 회차 N개 ▾' / '접기 ▴', 목록 위 한 줄 — 12/6 3차 13)
       // 끝난 정보만 작품은 그 위에 회색 한 줄 '공연이 끝났어요'(12/6 3차 10 — 회차가 하나도 안 보여 비어 보였다)
       const ended = appId !== EXTRA_ID && !!sh.lastDate && sh.lastDate < todayStr;
-      const list = (ended ? `<div class="xp-ended">공연이 끝났어요</div>` : '') + (hidden
-          ? `<div class="srch-list-hd"><div class="srch-past-btns"><button class="srch-back" onclick="toggleXpPast('${sh.id}','${appId}')">${pastOpen ? '접기 ▴' : `지난 회차 ${hidden}개 ▾`}</button></div></div>` : '') +
+      // 12/12 사용자: 정보만 작품 탭도 찾기 작품 카드처럼 [내 일정] [목록 | 달력] — 같은 작은 달력(search.js myCalBox), 보기 설정도 같이 쓴다.
+      // 달력이면 달력과 그날 상자만(찾기 카드와 같음). 기타 묶음은 여러 공연이라 목록 그대로
+      if (appId !== EXTRA_ID) myCalOwn('xp:' + appId);
+      const cal = appId !== EXTRA_ID && all.length ? myCalBox(all.map(s => ({ w, s }))) : null;
+      if (cal && cal.mode) return xpShowHtml(sh, appId, `<div class="xp-list srch-sess">${cal.box}</div>`);
+      const pastBtn = hidden ? `<button class="srch-back" onclick="toggleXpPast('${sh.id}','${appId}')">${pastOpen ? '접기 ▴' : `지난 회차 ${hidden}개 ▾`}</button>` : '';
+      const list = (ended ? `<div class="xp-ended">공연이 끝났어요</div>` : '') + (hidden || cal
+          ? `<div class="srch-list-hd"><div class="srch-past-btns">${pastBtn || `<span class="srch-list-cnt">회차 ${sess.length}개</span>`}</div>${cal ? cal.btns : ''}</div>` : '') +
         sess.map(s => {
         const rs = (att[s.date] || []).filter(r => recHit(r, appId, s));
         const ev = [...new Set((sh.allEvents || []).filter(e => e.name && evAt(e, s.date, s.time)).map(e => e.name))];
@@ -47,6 +53,12 @@
         // 정보만 작품은 회차 자세히(12/6 D1 — 찾기 목록·날짜 창과 같게, 닫으면 이 탭으로). 기타 묶음은 예전처럼 날짜 상세
         return mlRow(w, s, ev, rs, d1, appId === EXTRA_ID ? `openDay('${s.date}')` : `openEvSess('${appId}','${s.date}','${jsq(s.time || '')}','${jsq(s._showId || '')}',-1)`);
       }).join('');
+      return xpShowHtml(sh, appId, `<div class="xp-list srch-sess">${list}</div>`);
+    }).join('') : '<div class="loading">올라온 기타 공연이 없어요</div>';
+  }
+  // 탭 페이지 공연 한 칸 — 이름·정보·링크·이벤트 줄 + 아래 목록(또는 작은 달력)
+  function xpShowHtml(sh, appId, listHtml) {
+      const won  = n => n ? Number(n).toLocaleString() + '원' : '';
       const period = mdRange(sh.firstDate, sh.lastDate);   // '12/22~03/14', 하루면 '12/22(화)' (12/6 B10, DESIGN.md 2절)
       const evl = xpEvLine(sh.events || []);
       return `<div class="xp-show">
@@ -56,9 +68,8 @@
           sh.url && `<a class="srch-link" href="${sh.url}" target="_blank" rel="noopener">${appId === EXTRA_ID ? '예매처' : '𝕏 공식 계정'} ›</a>`,
           ...(sh.tickets || []).map(k => `<a class="srch-link" href="${k.url}" target="_blank" rel="noopener">🎟 ${k.label} ›</a>`)].filter(Boolean).join(''))}
         ${evl ? `<div class="srch-cast xp-evs"><div class="srch-cast-row srch-ev-row"><span class="srch-cast-lbl">이벤트</span>${evl}</div></div>` : ''}
-        <div class="xp-list srch-sess">${list}</div>
+        ${listHtml}
       </div>`;
-    }).join('') : '<div class="loading">올라온 기타 공연이 없어요</div>';
   }
   // 진행 중·예정 이벤트 — 찾기 작품 카드 '이벤트' 행과 같은 회색 줄(.ml-evl, 12/6). 같은 이름은 한 번만, 날짜를 모아
   // 'MM/DD~MM/DD, MM/DD' (붙어 있거나 겹치는 날은 한 기간으로). 예전엔 빨간 칩이 이벤트마다 — '스페셜 기프트 증정 01/31' 이 두 번

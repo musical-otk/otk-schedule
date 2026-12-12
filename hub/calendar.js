@@ -318,7 +318,7 @@
       });
 
       const dow = day.getDay();
-      const hdCls = ['wk-day-hd', dow === 0 ? 'sunday' : '', dow === 6 ? 'saturday' : ''].filter(Boolean).join(' ');
+      const hdCls = ['wk-day-hd', isRedDay(ds, dow) ? 'sunday' : dow === 6 ? 'saturday' : ''].filter(Boolean).join(' ');
       const empty = !sess.length && !customs.length;
       const dayCls = ['wk-day', ds === todayStr ? 'today' : '', past ? 'past' : ''].filter(Boolean).join(' ');
       html += `<div class="${dayCls}">
@@ -422,8 +422,7 @@
 
       const cls = ['cal-cell', 'clickable',
         hasSch      ? 'has-schedule' : '',
-        dow === 0   ? 'sunday'       : '',
-        dow === 6   ? 'saturday'     : '',
+        isRedDay(ds, dow) ? 'sunday' : dow === 6 ? 'saturday' : '',
         isToday     ? 'today'        : '',
       ].filter(Boolean).join(' ');
 

@@ -7,6 +7,17 @@
   // 날짜를 누르면 달력 아래 그날 상자 — 이 카드 회차 줄 먼저, 내 일정을 켰으면 점선 아래 내 일정 줄(12/1, 찾은 것이 주인공). 달력 모드엔 아래 목록 없음
   const MYCAL_KEY = HUB_NS + 'mycal_open';   // '' | 'cal' | 'cmp' — 예전 '1'(비교 펼침)은 'cmp'
   let _myCalYM = null, _myCalSel = null;   // 보고 있는 달 'YYYY-MM', 고른 날 — 작품을 바꾸면 비운다
+  // 12/12: 정보만 작품 탭(extra.js renderExtraPage)도 같은 작은 달력을 쓴다 — 달·고른 날은 그린 곳이 바뀌면 비운다
+  let _myCalOwner = '';
+  function myCalOwn(key) { if (_myCalOwner !== key) { _myCalOwner = key; _myCalYM = null; _myCalSel = null; } }
+  // 보이는 것 중 첫째 — 찾기 카드와 탭 페이지가 같은 클래스를 쓴다(숨은 쪽을 잡지 않게)
+  const myCalVis = sel => [...document.querySelectorAll(sel)].find(el => el.offsetParent !== null) || null;
+  // 달력 단추를 누른 뒤 다시 그리기 — 찾기 카드, 그리고 지금 보고 있는 정보만 작품 탭
+  // 탭 페이지를 보고 있으면 탭만 — 찾기를 같이 그리면 찾기가 달력 주인을 가져가 고른 날·달이 지워졌다(12/12 사용자: 날짜가 안 골라짐)
+  function myCalRerender() {
+    const f = document.getElementById(`frame-${currentView}`);
+    if (f && f.classList.contains('extra-page')) renderExtraPage(currentView); else renderSearch();
+  }
   // 12/1: 보기 [목록 | 달력] 과 '내 일정' 칩을 따로 — 내 일정은 목록·달력 둘 다에 걸린다(MYMINE_KEY '1'|'').
   // myCalMode() 는 예전 값 그대로 돌려준다: '' 목록 / 'cal' 달력 / 'cmp' 달력 + 내 일정. 목록 + 내 일정은 myMine()
   const MYMINE_KEY = HUB_NS + 'mycal_mine';
@@ -23,27 +34,27 @@
   function setMyCal(next) {
     if (!next) _myCalSel = null;
     try { localStorage.setItem(MYCAL_KEY, next); if (next) localStorage.setItem(MYMINE_KEY, next === 'cmp' ? '1' : ''); } catch (e) {}
-    renderSearch();
+    myCalRerender();
   }
   function setMyView(v) { setMyCal(v === 'cal' ? (myMine() ? 'cmp' : 'cal') : ''); }
   function toggleMyMine() {
     const on = !myMine();
     try { localStorage.setItem(MYMINE_KEY, on ? '1' : ''); if (myCalRaw()) localStorage.setItem(MYCAL_KEY, on ? 'cmp' : 'cal'); } catch (e) {}
-    renderSearch();
+    myCalRerender();
   }
   function myCalMove(d) {
     const [y, m] = _myCalYM.split('-').map(Number), t = new Date(y, m - 1 + d, 1);
-    _myCalYM = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; renderSearch();
+    _myCalYM = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`; myCalRerender();
   }
   function myCalPick(ds) {
-    _myCalSel = _myCalSel === ds ? null : ds; renderSearch();
+    _myCalSel = _myCalSel === ds ? null : ds; myCalRerender();
     // 날짜를 고르면 그날 상자가 다 보이게 올린다(12/5) — 고정 머리 아래로. 상자가 이미 화면 안이면 움직이지 않고,
     // 페이지가 짧아 더 못 올라가면 갈 수 있는 데까지만(브라우저가 알아서 멈춘다)
-    const day = _myCalSel && document.querySelector('.srch-sess .mg-day');
+    const day = _myCalSel && myCalVis('.srch-sess .mg-day');
     if (!day) return;
     const hd = document.querySelector('.header'), top = (hd ? hd.offsetHeight : 0) + 8, r = day.getBoundingClientRect();
     if (r.top >= top && r.bottom <= innerHeight) return;
-    const box = document.querySelector('.srch-sess');
+    const box = day.closest('.srch-sess');
     box.style.scrollMarginTop = top + 'px';
     box.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
@@ -117,7 +128,7 @@
       // 셋이면 작게, 넷부터는 앞 둘 + '+N' (시안 E1)
       const show = icons.length > 3 ? icons.slice(0, 2) : icons;
       const row = icons.length ? `<span class="mc-r${icons.length >= 3 ? ' n3' : ''}">${show.map(i => `<i>${escHtml(i)}</i>`).join('')}${icons.length > show.length ? `<small>+${icons.length - show.length}</small>` : ''}</span>` : '';
-      cellA.push(`<button class="mc-day${ss.length ? ' on' : ''}${ds === todayStr ? ' today' : ''}${ds === _myCalSel ? ' sel' : ''}${dow === 0 ? ' sun' : dow === 6 ? ' sat' : ''}" data-ds="${ds}"
+      cellA.push(`<button class="mc-day${ss.length ? ' on' : ''}${ds === todayStr ? ' today' : ''}${ds === _myCalSel ? ' sel' : ''}${isRedDay(ds, dow) ? ' sun' : dow === 6 ? ' sat' : ''}" data-ds="${ds}"
         onclick="myCalPick('${ds}')"><span class="mc-n">${d}</span>${row}</button>`);
     }
     // 이벤트 기간 막대(12/1) — 주마다 숫자 줄 바로 밑. 기간 = 보이는 회차를 시간순으로 놓고 그 이벤트가 끊김 없이 이어진 회차 묶음(목록 요약과 같은 기준)
@@ -196,15 +207,17 @@
   // 목록에서 보기 — 아래 전체 목록의 그날 첫 줄로 스크롤하고 잠깐 칠한다. 지난 날이면 접힌 지난 회차를 그만큼 펼친다
   // 달력 모드엔 아래 목록이 없어서(12/1) 목록 모드로 바꾼 뒤 찾는다
   function myCalJump(ds) {
+    const xf = document.getElementById(`frame-${currentView}`);
+    if (ds < todayStr && xf && xf.classList.contains('extra-page')) _xpPastOpen.add(currentView);   // 탭 페이지는 지난 회차를 통째로 펼친다
     if (ds < todayStr) _srchPastOpen = Math.max(_srchPastOpen, ((_myCalT && _myCalT.shown) || []).filter(x => x.s.date >= ds && x.s.date < todayStr).length);
     setMyCal('');
-    const el = document.querySelector(`.srch-sess > .srch-row[data-ds="${ds}"]`);
+    const el = myCalVis(`.srch-sess > .srch-row[data-ds="${ds}"]`);
     if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); _srchFlash = { ds, until: Date.now() + 1200 }; srchFlashKeep(); setTimeout(srchFlashKeep, 1250); }
   }
   // 깜빡일 줄 — 그 사이 renderSearch 가 다시 그려도(공연 정보 늦게 도착 등) 깜빡임이 남게 기억해 두고 그릴 때마다 다시 붙인다 (12/4)
   let _srchFlash = null;
   function srchFlashKeep() {
-    const f = _srchFlash, el = f && document.querySelector(`.srch-sess > .srch-row[data-ds="${f.ds}"]`);
+    const f = _srchFlash, el = f && myCalVis(`.srch-sess > .srch-row[data-ds="${f.ds}"]`);
     if (f && Date.now() >= f.until) _srchFlash = null;
     if (el) el.classList.toggle('flash', !!_srchFlash);
   }
@@ -644,6 +657,7 @@
     const raw = (qEl.value || '').trim();
     const q = norm(raw);
     // 빈 칸이어도 전체 공연 목록을 보여 주니 달력은 접는다 (고른 공연 자세히도 마찬가지)
+    if (_srchSel && currentView === 'cal') myCalOwn('srch:' + _srchSel.type + ':' + _srchSel.key);   // 탭 페이지를 보는 동안 늦게 온 정보로 다시 그려도 달력을 뺏지 않게
     document.getElementById('view-cal').classList.toggle('searching', !!q || !!_srchSel || !document.getElementById('home-search').hidden);
     const cat = catalog('all');
     // 공연은 끝난 것도 찾는다. 배우 옆에 붙이는 작품만 남은 공연으로 줄인다
@@ -809,7 +823,7 @@
       if (!groups.length && !evl) return '';
       return `<div class="srch-cast">${groups.map(g => `<div class="srch-cast-row">
           ${g.label ? `<span class="srch-cast-lbl">${g.label}</span>` : ''}
-          ${g.names.map(n => `<button class="srch-chip${_srchActors.has(n) ? ' on' : ''}" onclick="toggleSrchActor('${jsq(n)}')">${n}</button>`).join('')}
+          ${g.names.map(n => `<button class="srch-chip${_srchActors.has(n) ? ' on' : ''}" onclick="toggleSrchActor('${jsq(n)}')">${escHtml(bareName(n))}</button>`).join('')}
         </div>`).join('')}${evl ? `<div class="srch-cast-row srch-ev-row"><span class="srch-cast-lbl">이벤트</span>${evl}</div>` : ''}</div>`;
     };
     // 회차 목록 — 달력에 넣지 않아도 본다. 지난 회차는 접어 둔다. withIcon: 배우 카드 — 켠 작품이 둘 이상이면 줄마다 작품 아이콘·이름
